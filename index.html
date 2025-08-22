@@ -1,0 +1,263 @@
+import React, { useMemo, useState } from "react"; import { motion } from "framer-motion"; import { ShoppingCart, Search, X, Filter, Star, ChevronRight, Menu, } from "lucide-react"; import { Button } from "@/components/ui/button"; import { Card, CardContent } from "@/components/ui/card"; import { Badge } from "@/components/ui/badge"; import { Input } from "@/components/ui/input"; import { Label } from "@/components/ui/label"; import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"; import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"; import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+
+// --- Replace this PRODUCTS array with your own products --- // image: use your own hosted image URLs (png/jpg/webp). Free placeholder: https://picsum.photos/seed/ID/800/800 const PRODUCTS = [ { id: "air-max-pro", name: "Air Max Pro", brand: "YourBrand", category: "Shoes", price: 149.99, rating: 4.8, colors: ["Black", "White", "Volt"], sizes: ["7", "8", "9", "10", "11"], hero: true, image: "https://picsum.photos/seed/airmax/800/800", description: "Responsive cushioning with a breathable mesh upper and durable outsole. Built for all‑day comfort and performance.", tags: ["New", "Bestseller"], }, { id: "fly-knit-elite", name: "Fly Knit Elite", brand: "YourBrand", category: "Shoes", price: 129.99, rating: 4.6, colors: ["Crimson", "Black"], sizes: ["6", "7", "8", "9", "10"], image: "https://picsum.photos/seed/flyknit/800/800", description: "Ultra‑light knit upper with precision lockdown and flexible traction for multidirectional movement.", tags: ["Trending"], }, { id: "dri-fit-adv-tee", name: "Dri‑FIT ADV Tee", brand: "YourBrand", category: "Apparel", price: 39.99, rating: 4.4, colors: ["Black", "Grey", "Royal"], sizes: ["S", "M", "L", "XL"], image: "https://picsum.photos/seed/drifit/800/800", description: "Advanced moisture‑wicking fabric with mapped ventilation zones to keep you cool during intense sessions.", tags: ["New"], }, { id: "pro-training-joggers", name: "Pro Training Joggers", brand: "YourBrand", category: "Apparel", price: 59.99, rating: 4.5, colors: ["Charcoal", "Navy"], sizes: ["S", "M", "L", "XL"], image: "https://picsum.photos/seed/joggers/800/800", description: "Tapered fit with 4‑way stretch and zip pockets. Perfect for warmups, cooldowns, and everything between.", tags: ["Bestseller"], }, { id: "elite-sport-bag", name: "Elite Sport Bag", brand: "YourBrand", category: "Accessories", price: 44.99, rating: 4.3, colors: ["Black", "Olive"], sizes: ["One Size"], image: "https://picsum.photos/seed/duffel/800/800", description: "Weather‑resistant duffel with ventilated shoe tunnel and quick‑access pockets for daily training.", tags: ["Limited"], }, ];
+
+function formatPrice(v) { return new Intl.NumberFormat(undefined, { style: "currency", currency: "USD" }).format(v); }
+
+function Stars({ value }) { const full = Math.floor(value); const half = value - full >= 0.5; return ( <div className="flex items-center gap-1" aria-label={${value} out of 5 stars}> {Array.from({ length: 5 }).map((_, i) => ( <Star key={i} className={h-4 w-4 ${ i < full ? "fill-current" : half && i === full ? "fill-current/50" : "stroke-current" }} /> ))} </div> ); }
+
+function ProductCard({ p, onOpen }) { return ( <Card className="rounded-2xl overflow-hidden group hover:shadow-xl transition-shadow"> <div className="relative"> <img src={p.image} alt={p.name} className="w-full aspect-square object-cover" /> <div className="absolute left-3 top-3 flex gap-2"> {p.tags?.map((t) => ( <Badge key={t}>{t}</Badge> ))} </div> </div> <CardContent className="p-4"> <div className="flex items-start justify-between gap-3"> <div> <div className="text-sm text-neutral-500">{p.brand}</div> <div className="font-semibold leading-tight">{p.name}</div> </div> <div className="text-right"> <div className="font-semibold">{formatPrice(p.price)}</div> <div className="text-xs text-neutral-500 flex items-center justify-end gap-1"> <Stars value={p.rating} /> <span>{p.rating.toFixed(1)}</span> </div> </div> </div> <div className="mt-3 flex gap-2"> <Button className="flex-1" onClick={() => onOpen(p)}>Quick add</Button> <Button variant="outline" size="icon" onClick={() => onOpen(p)}> <ChevronRight className="h-4 w-4" /> </Button> </div> </CardContent> </Card> ); }
+
+export default function NikeStyleStore() { const [query, setQuery] = useState(""); const [category, setCategory] = useState("All"); const [sortBy, setSortBy] = useState("featured"); const [cartOpen, setCartOpen] = useState(false); const [cart, setCart] = useState([]); // {key,id,name,price,qty,image,color?,size?} const [activeProduct, setActiveProduct] = useState(null);
+
+const categories = useMemo(() => ["All", ...Array.from(new Set(PRODUCTS.map((p) => p.category)))], []);
+
+const filtered = useMemo(() => { let items = PRODUCTS.filter( (p) => (category === "All" || p.category === category) && (p.name.toLowerCase().includes(query.toLowerCase()) || p.category.toLowerCase().includes(query.toLowerCase())) ); if (sortBy === "price-asc") items.sort((a, b) => a.price - b.price); if (sortBy === "price-desc") items.sort((a, b) => b.price - a.price); if (sortBy === "rating") items.sort((a, b) => b.rating - a.rating); if (sortBy === "new") items = [...items.filter((i) => i.tags?.includes("New")), ...items.filter((i) => !i.tags?.includes("New"))]; return items; }, [query, category, sortBy]);
+
+function addToCart(product, opts = {}) { setCart((prev) => { const key = ${product.id}-${opts.color || ""}-${opts.size || ""}; const idx = prev.findIndex((i) => i.key === key); if (idx >= 0) { const copy = [...prev]; copy[idx] = { ...copy[idx], qty: copy[idx].qty + 1 }; return copy; } return [ ...prev, { key, id: product.id, name: product.name, price: product.price, image: product.image, qty: 1, color: opts.color, size: opts.size, }, ]; }); }
+
+function removeFromCart(key) { setCart((prev) => prev.filter((i) => i.key !== key)); }
+
+function updateQty(key, qty) { setCart((prev) => prev.map((i) => (i.key === key ? { ...i, qty: Math.max(1, qty) } : i))); }
+
+const subtotal = useMemo(() => cart.reduce((s, i) => s + i.price * i.qty, 0), [cart]);
+
+return ( <div className="min-h-screen bg-neutral-50 text-neutral-900"> {/* Top Bar */} <div className="bg-black text-white text-xs md:text-sm"> <div className="max-w-7xl mx-auto px-4 py-2 flex items-center justify-between"> <span>Free shipping over $100 • 30‑day returns</span> <div className="hidden md:flex items-center gap-6"> <a href="#men" className="hover:underline">Men</a> <a href="#women" className="hover:underline">Women</a> <a href="#kids" className="hover:underline">Kids</a> <a href="#sale" className="hover:underline">Sale</a> </div> </div> </div>
+
+{/* Header */}
+  <header className="border-b bg-white sticky top-0 z-40">
+    <div className="max-w-7xl mx-auto px-4 py-3 flex items-center gap-3">
+      <Menu className="md:hidden" />
+      <div className="font-extrabold text-2xl tracking-tight">YourBrand</div>
+      <div className="ml-auto flex-1 max-w-xl hidden md:flex items-center gap-2">
+        <div className="relative w-full">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4" />
+          <Input className="pl-10" placeholder="Search shoes, apparel, accessories…" value={query} onChange={(e) => setQuery(e.target.value)} />
+        </div>
+        <Select value={sortBy} onValueChange={setSortBy}>
+          <SelectTrigger className="w-40">
+            <SelectValue placeholder="Sort by" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="featured">Featured</SelectItem>
+            <SelectItem value="new">New</SelectItem>
+            <SelectItem value="rating">Top Rated</SelectItem>
+            <SelectItem value="price-asc">Price: Low → High</SelectItem>
+            <SelectItem value="price-desc">Price: High → Low</SelectItem>
+          </SelectContent>
+        </Select>
+        <Select value={category} onValueChange={setCategory}>
+          <SelectTrigger className="w-36">
+            <SelectValue placeholder="Category" />
+          </SelectTrigger>
+          <SelectContent>
+            {categories.map((c) => (
+              <SelectItem key={c} value={c}>
+                {c}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      <Sheet open={cartOpen} onOpenChange={setCartOpen}>
+        <SheetTrigger asChild>
+          <Button variant="outline" className="relative">
+            <ShoppingCart className="mr-2 h-4 w-4" /> Cart
+            {cart.length > 0 && <Badge className="absolute -top-2 -right-2 rounded-full">{cart.reduce((s, i) => s + i.qty, 0)}</Badge>}
+          </Button>
+        </SheetTrigger>
+        <SheetContent className="w-full sm:max-w-md">
+          <SheetHeader>
+            <SheetTitle>Your Cart</SheetTitle>
+          </SheetHeader>
+          <div className="mt-6 space-y-4">
+            {cart.length === 0 ? (
+              <p className="text-sm text-neutral-500">Your cart is empty.</p>
+            ) : (
+              cart.map((item) => (
+                <div key={item.key} className="flex gap-3 items-center">
+                  <img src={item.image} alt={item.name} className="h-16 w-16 rounded-xl object-cover" />
+                  <div className="flex-1">
+                    <div className="font-medium leading-tight">{item.name}</div>
+                    <div className="text-xs text-neutral-500">{item.color || ""} {item.size || ""}</div>
+                    <div className="text-sm mt-1">{formatPrice(item.price)}</div>
+                    <div className="flex items-center gap-2 mt-2">
+                      <Label htmlFor={`qty-${item.key}`} className="text-xs">
+                        Qty
+                      </Label>
+                      <Input id={`qty-${item.key}`} type="number" min={1} value={item.qty} onChange={(e) => updateQty(item.key, Number(e.target.value))} className="h-8 w-16" />
+                    </div>
+                  </div>
+                  <Button variant="ghost" size="icon" onClick={() => removeFromCart(item.key)}>
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
+              ))
+            )}
+          </div>
+          <div className="mt-6 border-t pt-4">
+            <div className="flex justify-between text-sm mb-2">
+              <span>Subtotal</span>
+              <span className="font-medium">{formatPrice(subtotal)}</span>
+            </div>
+            <Button className="w-full mt-2">Checkout</Button>
+            <p className="text-xs text-neutral-500 mt-2">Checkout is a demo. Connect real payments later (Stripe, PayPal, COD).</p>
+          </div>
+        </SheetContent>
+      </Sheet>
+    </div>
+  </header>
+
+  {/* Hero */}
+  <section className="bg-gradient-to-b from-neutral-100 to-white">
+    <div className="max-w-7xl mx-auto px-4 py-10 md:py-16 grid md:grid-cols-2 gap-8 items-center">
+      <div>
+        <Badge className="mb-3">New Season</Badge>
+        <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight leading-tight">Move. Train. Repeat.</h1>
+        <p className="mt-4 text-neutral-600 max-w-prose">Elevate your performance with breathable fabrics, precision cushioning, and next‑gen traction.</p>
+        <div className="mt-6 flex flex-wrap gap-3">
+          <Button onClick={() => setCategory("Shoes")}>Shop Shoes <ChevronRight className="ml-2 h-4 w-4" /></Button>
+          <Button variant="secondary" onClick={() => setCategory("Apparel")}>Shop Apparel</Button>
+          <Button variant="outline" onClick={() => setCategory("Accessories")}>Accessories</Button>
+        </div>
+      </div>
+      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }} className="relative">
+        <img src={PRODUCTS.find((p) => p.hero)?.image} alt="Featured Product" className="rounded-3xl shadow-2xl w-full object-cover" />
+        <div className="absolute bottom-4 left-4 bg-white/90 backdrop-blur px-4 py-2 rounded-xl shadow">
+          <div className="text-xs uppercase tracking-wider text-neutral-500">Featured</div>
+          <div className="font-semibold">{PRODUCTS.find((p) => p.hero)?.name}</div>
+        </div>
+      </motion.div>
+    </div>
+  </section>
+
+  {/* Filters (mobile) */}
+  <div className="md:hidden sticky top-[57px] z-30 border-b bg-white">
+    <div className="max-w-7xl mx-auto px-4 py-2 flex gap-2">
+      <div className="relative flex-1">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4" />
+        <Input className="pl-10" placeholder="Search products…" value={query} onChange={(e) => setQuery(e.target.value)} />
+      </div>
+      <Select value={category} onValueChange={setCategory}>
+        <SelectTrigger className="w-36">
+          <SelectValue placeholder="Category" />
+        </SelectTrigger>
+        <SelectContent>
+          {categories.map((c) => (
+            <SelectItem key={c} value={c}>
+              {c}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  </div>
+
+  {/* Product Grid */}
+  <main className="max-w-7xl mx-auto px-4 py-10">
+    <div className="flex items-center justify-between mb-4">
+      <h2 className="text-xl font-bold">Featured Products</h2>
+      <div className="hidden md:flex items-center gap-2 text-sm text-neutral-600">
+        <Filter className="h-4 w-4" />
+        <span>{filtered.length} results</span>
+      </div>
+    </div>
+
+    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6">
+      {filtered.map((p) => (
+        <ProductDialog key={p.id} product={p} onAdd={addToCart}>
+          <ProductCard p={p} onOpen={() => setActiveProduct(p)} />
+        </ProductDialog>
+      ))}
+    </div>
+  </main>
+
+  {/* Footer */}
+  <footer className="border-t bg-white">
+    <div className="max-w-7xl mx-auto px-4 py-10 grid md:grid-cols-4 gap-8 text-sm">
+      <div>
+        <div className="font-bold text-lg">YourBrand</div>
+        <p className="mt-2 text-neutral-600">Performance wear engineered for every move.</p>
+      </div>
+      <div>
+        <div className="font-semibold mb-2">Shop</div>
+        <ul className="space-y-1 text-neutral-600">
+          <li><button onClick={() => setCategory("Shoes")}>Shoes</button></li>
+          <li><button onClick={() => setCategory("Apparel")}>Apparel</button></li>
+          <li><button onClick={() => setCategory("Accessories")}>Accessories</button></li>
+        </ul>
+      </div>
+      <div>
+        <div className="font-semibold mb-2">Support</div>
+        <ul className="space-y-1 text-neutral-600">
+          <li>Shipping & Returns</li>
+          <li>Size Guide</li>
+          <li>Contact</li>
+        </ul>
+      </div>
+      <div>
+        <div className="font-semibold mb-2">Newsletter</div>
+        <div className="flex gap-2">
+          <Input placeholder="Email address" />
+          <Button>Join</Button>
+        </div>
+      </div>
+    </div>
+    <div className="text-xs text-neutral-500 px-4 py-6 border-t max-w-7xl mx-auto">© {new Date().getFullYear()} YourBrand. Built with React + Tailwind.</div>
+  </footer>
+
+  {/* Quick add dialog (rendered separately to keep state per product) */}
+  {activeProduct && (
+    <ProductDialog product={activeProduct} onAdd={addToCart} open onOpenChange={(o) => !o && setActiveProduct(null)} />
+  )}
+</div>
+
+); }
+
+function ProductDialog({ product, onAdd, children, open, onOpenChange }) { const [color, setColor] = useState(product?.colors?.[0]); const [size, setSize] = useState(product?.sizes?.[0]);
+
+if (!product && children) { // Wrapper usage only return ( <Dialog> <DialogTrigger asChild>{children}</DialogTrigger> <DialogContent className="max-w-2xl"> <DialogHeader> <DialogTitle>Preview</DialogTitle> </DialogHeader> <div>Missing product.</div> </DialogContent> </Dialog> ); }
+
+// Controlled or uncontrolled usage const Content = ( <DialogContent className="max-w-3xl"> <DialogHeader> <DialogTitle>{product?.name}</DialogTitle> </DialogHeader> <div className="grid md:grid-cols-2 gap-6"> <img src={product?.image} alt={product?.name} className="rounded-2xl w-full object-cover" /> <div> <div className="text-neutral-500 mb-1">{product?.brand} • {product?.category}</div> <div className="text-2xl font-semibold">{formatPrice(product?.price || 0)}</div> <div className="mt-2 flex items-center gap-2 text-sm text-neutral-600"><Stars value={product?.rating || 0} />{product?.rating?.toFixed(1)}</div> <p className="mt-4 text-sm text-neutral-700">{product?.description}</p>
+
+{product?.colors?.length ? (
+        <div className="mt-5">
+          <Label className="text-xs">Color</Label>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {product.colors.map((c) => (
+              <Button key={c} variant={c === color ? "default" : "outline"} onClick={() => setColor(c)} className="rounded-xl">
+                {c}
+              </Button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      {product?.sizes?.length ? (
+        <div className="mt-4">
+          <Label className="text-xs">Size</Label>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {product.sizes.map((s) => (
+              <Button key={s} variant={s === size ? "default" : "outline"} onClick={() => setSize(s)} className="rounded-xl">
+                {s}
+              </Button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      <Button className="mt-6 w-full" onClick={() => onAdd(product, { color, size })}>
+        <ShoppingCart className="mr-2 h-4 w-4" /> Add to cart
+      </Button>
+      <div className="text-xs text-neutral-500 mt-2">Free shipping over $100 • 30‑day returns</div>
+    </div>
+  </div>
+</DialogContent>
+
+);
+
+if (typeof open === "boolean") { return ( <Dialog open={open} onOpenChange={onOpenChange}> {children ? <DialogTrigger asChild>{children}</DialogTrigger> : null} {Content} </Dialog> ); }
+
+return ( <Dialog> {children ? <DialogTrigger asChild>{children}</DialogTrigger> : null} {Content} </Dialog> ); }
+
